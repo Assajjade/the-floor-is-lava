@@ -1,0 +1,12 @@
+{
+  "name": "floor-is-lava",
+  "version": "1.0.0",
+  "description": "The Floor is Lava: Rumah! — 3D browser survival parkour game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "three": "^0.184.0"
+  }
+}

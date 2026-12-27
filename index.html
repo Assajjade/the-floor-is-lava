@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Floor is Lava: Rumah!</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Heat & Freeze Screen Edge Vignettes -->
+    <div id="lava-vignette" class="screen-vignette"></div>
+    <div id="freeze-vignette" class="screen-vignette"></div>
+
+    <!-- Floating Popup Feedback -->
+    <div id="popup-container"></div>
+
+    <!-- Title Screen Overlay -->
+    <div id="title-screen" class="overlay visible">
+      <div class="title-card">
+        <div class="eyebrow">🔥 EDISI RUMAH KLASIK</div>
+        <h1>THE FLOOR<br /><span>IS LAVA!</span></h1>
+        <p class="tagline">Lantai segera meleleh! Loncat antar sofa, meja makan, kulkas, sampai kasur loteng untuk bertahan hidup selama mungkin.</p>
+
+        <div class="record-pill" id="title-record">
+          <span>🏆</span>
+          <span>Rekor Terbaik: <strong id="title-best-height">0 m</strong> • <strong id="title-best-score">0 pts</strong></span>
+        </div>
+
+        <button id="btn-play" class="btn-primary">
+          <span>MAIN SEKARANG</span>
+          <span class="btn-arrow">▶</span>
+        </button>
+
+        <div class="controls-strip">
+          <span><kbd>WASD</kbd> Gerak</span>
+          <span><kbd>Spasi</kbd> 2× Lompat</span>
+          <span><kbd>Shift</kbd> Lari</span>
+          <span><kbd>Mouse</kbd> Kamera</span>
+          <span><kbd>V</kbd> Sudut Pandang</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top-left">
+        <div class="stat-box height-box">
+          <div class="stat-label">KETINGGIAN</div>
+          <div class="stat-value"><span id="hud-height">0.0</span><small>m</small></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-chip">
+            <span class="chip-icon">⭐</span>
+            <span id="hud-score">0</span>
+          </div>
+          <div class="stat-chip coin-chip">
+            <span class="chip-icon">🪙</span>
+            <span id="hud-coins">0</span>
+          </div>
+          <div class="stat-chip combo-chip hidden" id="hud-combo-chip">
+            <span id="hud-combo">x2</span>
+          </div>
+        </div>
+        <div class="zone-badge" id="hud-zone">🛋️ Ruang Tamu</div>
+      </div>
+
+      <div class="hud-top-center">
+        <div id="countdown-banner" class="banner hidden">
+          <div class="banner-sub" id="countdown-sub">LAVA MUNCUL DALAM</div>
+          <div class="banner-big" id="countdown-num">5</div>
+        </div>
+        <div id="warning-banner" class="warning-pill hidden">
+          🔥 LAVA MENDEKAT!
+        </div>
+        <div id="powerup-bars" class="powerup-bars"></div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="best-mini">🏆 <span id="hud-best">0 m</span></div>
+        <div class="icon-buttons">
+          <button id="btn-cam" class="icon-btn" title="Ganti Kamera (V)">🎥</button>
+          <button id="btn-mute" class="icon-btn" title="Suara (M)">🔊</button>
+          <button id="btn-pause" class="icon-btn" title="Jeda (P / Esc)">⏸</button>
+        </div>
+      </div>
+
+      <!-- Vertical Lava Meter -->
+      <div id="lava-meter" class="lava-meter" aria-label="Posisi Lava">
+        <div class="meter-track">
+          <div class="meter-lava-fill" id="meter-lava"></div>
+          <div class="meter-marker player-marker" id="meter-player">🧑</div>
+          <div class="meter-marker best-marker" id="meter-best"></div>
+        </div>
+        <div class="meter-distance" id="meter-distance">+0m</div>
+      </div>
+
+      <!-- Subtle bottom hint when pointer not locked -->
+      <div id="camera-hint" class="camera-hint hidden">
+        Klik &amp; seret layar (atau klik untuk kunci mouse) • <kbd>Q</kbd>/<kbd>E</kbd> Putar Kamera
+      </div>
+
+      <!-- Crosshair for First-Person Mode -->
+      <div id="crosshair" class="crosshair hidden"></div>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-joystick" class="touch-joystick">
+          <div id="touch-knob" class="touch-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-jump" class="touch-btn jump-btn">LOMPAT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay">
+      <div class="modal-card">
+        <h2>⏸ Dijeda</h2>
+        <p class="modal-sub">Tarik napas dulu, lava-nya gue tahan sebentar.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="btn-primary">LANJUT MAIN</button>
+          <button id="btn-pause-restart" class="btn-secondary">ULANG DARI AWAL</button>
+          <button id="btn-pause-menu" class="btn-ghost">MENU UTAMA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay">
+      <div class="modal-card gameover-card">
+        <div id="new-record-badge" class="new-record-badge hidden">🎉 REKOR BARU!</div>
+        <h2 id="gameover-title">Waduh, kebakar!</h2>
+        <p class="modal-sub" id="gameover-sub">Kaki lo nyentuh lantai lava nih.</p>
+
+        <div class="stats-grid">
+          <div class="grid-stat">
+            <span class="g-label">Tinggi Maks</span>
+            <span class="g-val" id="go-height">0.0 m</span>
+          </div>
+          <div class="grid-stat">
+            <span class="g-label">Skor Total</span>
+            <span class="g-val" id="go-score">0</span>
+          </div>
+          <div class="grid-stat">
+            <span class="g-label">Waktu Bertahan</span>
+            <span class="g-val" id="go-time">0d</span>
+          </div>
+          <div class="grid-stat">
+            <span class="g-label">Koin Emas</span>
+            <span class="g-val" id="go-coins">0</span>
+          </div>
+        </div>
+
+        <div class="go-best-line">
+          🏆 Rekor Terbaik: <strong id="go-best">0 m • 0 pts</strong>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-restart" class="btn-primary">
+            <span>MAIN LAGI</span>
+            <span class="kbd-hint">R</span>
+          </button>
+          <button id="btn-menu" class="btn-ghost">MENU UTAMA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>
